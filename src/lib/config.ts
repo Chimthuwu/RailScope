@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 
 const RENDER_API = 'https://railscope-l98d.onrender.com';
+const PAGES_API = 'https://railscope.pages.dev';
 
 const isNative = () => {
   const isCapacitor = Capacitor.isNativePlatform();
@@ -9,9 +10,9 @@ const isNative = () => {
 };
 
 export const getApiBase = () => {
-  // Native builds (Android / Electron) have no same-origin backend, so they call
-  // the hosted API proxy directly. Web builds use same-origin ('') Cloudflare Functions.
-  return isNative() ? RENDER_API : '';
+  // Native builds (Android / Electron) have no same-origin backend, so they call the
+  // same Cloudflare Functions as the website (always on). Web builds use same-origin ('').
+  return isNative() ? PAGES_API : '';
 };
 export const API_BASE = getApiBase();
 

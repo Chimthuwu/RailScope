@@ -8,6 +8,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 export function LiveFeed({ station, toStation }: { station: any, toStation?: any }) {
   const [departures, setDepartures] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [isOvernight, setIsOvernight] = useState(false);
   
   const [selectedTrip, setSelectedTrip] = useState<any>(null);
@@ -17,11 +19,13 @@ export function LiveFeed({ station, toStation }: { station: any, toStation?: any
   useEffect(() => {
     if (!station?.tfnsw_id && !station?.id) return;
     setLoading(true);
+    setLoadFailed(false);
+    setDepartures([]);
     
     if (toStation) {
       const originParam = encodeURIComponent(String(station.tfnsw_id || station.id));
       const destParam = encodeURIComponent(String(toStation.tfnsw_id || toStation.id));
-      fetch(`${API_BASE}/api/journeys?origin=${originParam}&destination=${destParam}`)
+      fetch(`${API_BASE}/api/journeys?origin=${originParam}&destination=${destParam}`, { signal: AbortSignal.timeout(20000) })
         .then((r) => {
           if (!r.ok) throw new Error(`HTTP error! status: ${r.status}`);
           const contentType = r.headers.get("content-type");
@@ -57,11 +61,12 @@ export function LiveFeed({ station, toStation }: { station: any, toStation?: any
         })
         .catch((e) => {
           console.error("Failed to fetch journeys", e);
+          setLoadFailed(true);
           setLoading(false);
         });
     } else {
       const stopParam = encodeURIComponent(String(station.tfnsw_id || station.id));
-      fetch(`${API_BASE}/api/departures/${stopParam}`)
+      fetch(`${API_BASE}/api/departures/${stopParam}`, { signal: AbortSignal.timeout(20000) })
         .then((r) => {
           if (!r.ok) throw new Error(`HTTP error! status: ${r.status}`);
           const contentType = r.headers.get("content-type");
@@ -79,10 +84,11 @@ export function LiveFeed({ station, toStation }: { station: any, toStation?: any
         })
         .catch((e) => {
           console.error("Failed to fetch departures", e);
+          setLoadFailed(true);
           setLoading(false);
         });
     }
-  }, [station, toStation]);
+  }, [station, toStation, attempt]);
 
   const handleSelectTrip = (trip: any) => {
     setSelectedTrip(trip);
@@ -263,7 +269,16 @@ export function LiveFeed({ station, toStation }: { station: any, toStation?: any
               </div>
             )}
 
-            {station && departures.length === 0 && !loading && (
+            {station && loadFailed && !loading && (
+              <div className="text-center text-slate-500 text-xs py-8 px-4 bg-black/5 dark:bg-white/5 rounded-xl border border-black/5 dark:border-white/5">
+                <p>Couldn't load train times. Check your connection.</p>
+                <button onClick={() => setAttempt(a => a + 1)} className="mt-3 px-4 py-1.5 rounded-full bg-blue-600 text-white font-bold">
+                  Try again
+                </button>
+              </div>
+            )}
+
+            {station && departures.length === 0 && !loading && !loadFailed && (
               <div className="text-center text-slate-500 text-xs py-8 px-4 bg-black/5 dark:bg-white/5 rounded-xl border border-black/5 dark:border-white/5">
                 No departures found for {station.name}
               </div>
