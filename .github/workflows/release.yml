@@ -45,17 +45,25 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
-      - name: Build APK
+      - name: Build signed APK
         working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VERSION: ${{ github.event.inputs.version }}
         run: |
+          test -n "$KEYSTORE_BASE64" || { echo "Signing key secret is missing"; exit 1; }
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/railscope.p12"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
           chmod +x ./gradlew
-          ./gradlew assembleDebug
-          mv app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/RailScope-Android-${{ github.event.inputs.version }}.apk"
+          ./gradlew assembleRelease
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+          mv app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/RailScope-Android-$VERSION.apk"
       - name: Upload Android Artifact
         uses: actions/upload-artifact@v4
         with:
           name: android-build
-          path: android/app/build/outputs/apk/debug/RailScope-Android-*.apk
+          path: android/app/build/outputs/apk/release/RailScope-Android-*.apk
 
   release:
     needs: [build-windows, build-android]
